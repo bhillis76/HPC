@@ -1,0 +1,6 @@
+---
+- name: reload slurmctld
+  service:
+    name: "{{ slurm_service }}"
+    state: reloaded
+  when: slurm_reload_on_change

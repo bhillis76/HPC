@@ -1,0 +1,52 @@
+---
+# Playbook: isolate_partitions.yml
+# Purpose: Automate isolation of Slurm partitions by enforcing access controls,
+#          resource limits, and scheduling constraints per partition definition.
+#
+# Usage:
+#   ansible-playbook -i inventory/hosts.ini isolate_partitions.yml
+#   ansible-playbook -i inventory/hosts.ini isolate_partitions.yml --check   # dry run
+#   ansible-playbook -i inventory/hosts.ini isolate_partitions.yml -e "slurm_reload_on_change=false"
+
+- name: Isolate Slurm partitions
+  hosts: slurm_controller
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Confirm slurmctld is running before proceeding
+      service_facts:
+
+    - name: Fail if slurmctld is not active
+      assert:
+        that: ansible_facts.services['slurmctld.service'].state == 'running'
+        fail_msg: "slurmctld is not running on {{ inventory_hostname }}. Aborting."
+      when: "'slurmctld.service' in ansible_facts.services"
+
+    - name: Display partitions to be configured
+      debug:
+        msg: >
+          Configuring isolation for partitions:
+          {{ slurm_partitions | map(attribute='name') | list | join(', ') }}
+
+  roles:
+    - role: slurm_partition_isolation
+
+  post_tasks:
+    - name: Confirm all target partitions are visible in sinfo
+      command: sinfo -p {{ item.name }} -o "%P %a %l %D"
+      loop: "{{ slurm_partitions }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: sinfo_check
+      changed_when: false
+      failed_when: sinfo_check.rc != 0
+      when: slurm_reload_on_change
+
+    - name: Summary
+      debug:
+        msg: |
+          Partition isolation complete.
+          Partitions configured: {{ slurm_partitions | map(attribute='name') | list | join(', ') }}
+          Config file: {{ slurm_conf_path }}
+          Backup location: {{ slurm_conf_backup_dir }}

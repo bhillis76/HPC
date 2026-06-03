@@ -1,0 +1,53 @@
+PartitionName={{ partition.name }} \
+  Nodes={{ partition.nodes }} \
+{% if partition.state is defined %}
+  State={{ partition.state }} \
+{% endif %}
+{% if partition.default_time is defined %}
+  DefaultTime={{ partition.default_time }} \
+{% endif %}
+{% if partition.max_time is defined %}
+  MaxTime={{ partition.max_time }} \
+{% endif %}
+{% if partition.default_memory is defined %}
+  DefMemPerCPU={{ partition.default_memory }} \
+{% endif %}
+{% if partition.max_memory is defined %}
+  MaxMemPerCPU={{ partition.max_memory }} \
+{% endif %}
+{% if partition.allowed_groups is defined %}
+  AllowGroups={{ partition.allowed_groups | join(',') }} \
+{% endif %}
+{% if partition.denied_groups is defined %}
+  DenyGroups={{ partition.denied_groups | join(',') }} \
+{% endif %}
+{% if partition.allowed_accounts is defined %}
+  AllowAccounts={{ partition.allowed_accounts | join(',') }} \
+{% endif %}
+{% if partition.denied_accounts is defined %}
+  DenyAccounts={{ partition.denied_accounts | join(',') }} \
+{% endif %}
+{% if partition.priority_tier is defined %}
+  PriorityTier={{ partition.priority_tier }} \
+{% endif %}
+{% if partition.hidden is defined %}
+  Hidden={{ partition.hidden }} \
+{% endif %}
+{% if partition.root_only is defined %}
+  RootOnly={{ partition.root_only }} \
+{% endif %}
+{% if partition.req_resv is defined %}
+  ReqResv={{ partition.req_resv }} \
+{% endif %}
+{% if partition.over_subscribe is defined %}
+  OverSubscribe={{ partition.over_subscribe }} \
+{% endif %}
+{% if partition.tres_billing_weights is defined %}
+  TRESBillingWeights="{{ partition.tres_billing_weights }}" \
+{% endif %}
+{% if partition.extra is defined %}
+{% for key, value in partition.extra.items() %}
+  {{ key }}={{ value }} \
+{% endfor %}
+{% endif %}
+

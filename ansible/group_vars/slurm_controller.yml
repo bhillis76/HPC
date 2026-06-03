@@ -1,0 +1,74 @@
+---
+slurm_conf_path: "/etc/slurm/slurm.conf"
+slurm_conf_backup_dir: "/etc/slurm/backups"
+slurm_reload_on_change: true
+slurm_service: "slurmctld"
+
+# Define each partition and its isolation constraints.
+# Adjust node names, groups, accounts, and limits to match your environment.
+slurm_partitions:
+
+  # General-purpose partition — open to all users, moderate limits
+  - name: general
+    nodes: "hpc-node[01:10]"
+    state: UP
+    max_time: "24:00:00"
+    default_time: "01:00:00"
+    default_memory: 2048        # MB per CPU
+    max_memory: 4096
+    over_subscribe: "NO"
+    priority_tier: 1
+
+  # High-priority partition — restricted to the 'hpc_priority' UNIX group
+  - name: priority
+    nodes: "hpc-node[01:05]"
+    state: UP
+    allowed_groups:
+      - hpc_priority
+    max_time: "72:00:00"
+    default_time: "04:00:00"
+    default_memory: 4096
+    max_memory: 16384
+    priority_tier: 10
+    over_subscribe: "NO"
+    hidden: "NO"
+
+  # GPU partition — restricted to accounts with GPU allocations
+  - name: gpu
+    nodes: "hpc-node[15:20]"
+    state: UP
+    allowed_accounts:
+      - gpu_project_a
+      - gpu_project_b
+    max_time: "48:00:00"
+    default_time: "02:00:00"
+    default_memory: 8192
+    max_memory: 32768
+    priority_tier: 5
+    over_subscribe: "NO"
+    tres_billing_weights: "CPU=1.0,Mem=0.25G,GRES/gpu=2.0"
+
+  # Debug/interactive partition — short jobs only, visible to all
+  - name: debug
+    nodes: "hpc-node[11:12]"
+    state: UP
+    max_time: "00:30:00"
+    default_time: "00:15:00"
+    default_memory: 1024
+    max_memory: 2048
+    priority_tier: 2
+    over_subscribe: "YES"
+
+  # Restricted partition — requires a reservation, hidden from normal sinfo
+  - name: restricted
+    nodes: "hpc-node[13:14]"
+    state: UP
+    allowed_groups:
+      - sysadmin
+    allowed_accounts:
+      - admin_account
+    req_resv: "YES"
+    hidden: "YES"
+    max_time: "INFINITE"
+    priority_tier: 100
+    over_subscribe: "EXCLUSIVE"

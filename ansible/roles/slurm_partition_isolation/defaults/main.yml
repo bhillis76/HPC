@@ -1,0 +1,36 @@
+---
+# Slurm controller hostname or IP
+slurm_controller: "localhost"
+
+# Path to slurm.conf on the controller
+slurm_conf_path: "/etc/slurm/slurm.conf"
+
+# Backup directory for slurm.conf before changes
+slurm_conf_backup_dir: "/etc/slurm/backups"
+
+# List of partition isolation definitions.
+# Each entry can override any slurm partition parameter.
+# Required fields: name, nodes
+# Common isolation fields:
+#   allowed_groups   - restrict by UNIX group (AllowGroups)
+#   allowed_accounts - restrict by Slurm account (AllowAccounts)
+#   denied_groups    - deny specific UNIX groups (DenyGroups)
+#   denied_accounts  - deny specific Slurm accounts (DenyAccounts)
+#   default_memory   - DefMemPerCPU (MB)
+#   max_memory       - MaxMemPerCPU (MB)
+#   max_time         - MaxTime (minutes or HH:MM:SS or INFINITE)
+#   default_time     - DefaultTime
+#   priority_tier    - PriorityTier (integer)
+#   state            - UP | DOWN | DRAIN | INACTIVE
+#   hidden           - YES | NO  (hide partition from normal users)
+#   root_only        - YES | NO  (only root can submit)
+#   req_resv         - YES | NO  (require a reservation to use partition)
+#   over_subscribe   - NO | YES | FORCE | EXCLUSIVE
+#   tres_billing_weights - e.g. "CPU=1.0,Mem=0.25G"
+slurm_partitions: []
+
+# Whether to reload slurmctld after changes (set false for dry-run)
+slurm_reload_on_change: true
+
+# Slurm service name
+slurm_service: "slurmctld"

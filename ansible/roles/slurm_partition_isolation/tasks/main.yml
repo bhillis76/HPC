@@ -1,0 +1,101 @@
+---
+- name: Validate partition definitions
+  assert:
+    that:
+      - item.name is defined
+      - item.nodes is defined
+    fail_msg: "Partition entry missing required field 'name' or 'nodes': {{ item }}"
+  loop: "{{ slurm_partitions }}"
+  loop_control:
+    label: "{{ item.name | default('unnamed') }}"
+
+- name: Ensure backup directory exists
+  file:
+    path: "{{ slurm_conf_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Back up slurm.conf before modification
+  copy:
+    src: "{{ slurm_conf_path }}"
+    dest: "{{ slurm_conf_backup_dir }}/slurm.conf.{{ ansible_date_time.iso8601_basic_short }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Read current slurm.conf
+  slurp:
+    src: "{{ slurm_conf_path }}"
+  register: slurm_conf_raw
+
+- name: Decode slurm.conf content
+  set_fact:
+    slurm_conf_content: "{{ slurm_conf_raw.content | b64decode }}"
+
+- name: Strip existing managed partition blocks from slurm.conf
+  set_fact:
+    slurm_conf_stripped: >-
+      {{ slurm_conf_content
+         | regex_replace('(?m)^PartitionName=' + item.name + '[\s\S]*?(?=\n\n|\nPartitionName=|\Z)', '')
+      }}
+  loop: "{{ slurm_partitions }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Build isolated partition stanzas
+  set_fact:
+    partition_stanzas: >-
+      {{ partition_stanzas | default('') + lookup('template', 'partition_block.j2') }}
+  vars:
+    partition: "{{ item }}"
+  loop: "{{ slurm_partitions }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Write updated slurm.conf with isolated partition definitions
+  copy:
+    content: "{{ slurm_conf_stripped }}\n\n# --- Managed partition isolation blocks ---\n{{ partition_stanzas }}"
+    dest: "{{ slurm_conf_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: false
+  notify: reload slurmctld
+
+- name: Verify slurm configuration syntax
+  command: slurmctld -t
+  register: slurm_syntax_check
+  changed_when: false
+  failed_when: slurm_syntax_check.rc != 0
+
+- name: Apply partition state via scontrol (live update without full restart)
+  command: >
+    scontrol update PartitionName={{ item.name }}
+    State={{ item.state | default('UP') }}
+    {% if item.allowed_groups is defined %}AllowGroups={{ item.allowed_groups | join(',') }}{% endif %}
+    {% if item.allowed_accounts is defined %}AllowAccounts={{ item.allowed_accounts | join(',') }}{% endif %}
+    {% if item.denied_groups is defined %}DenyGroups={{ item.denied_groups | join(',') }}{% endif %}
+    {% if item.denied_accounts is defined %}DenyAccounts={{ item.denied_accounts | join(',') }}{% endif %}
+    {% if item.max_time is defined %}MaxTime={{ item.max_time }}{% endif %}
+    {% if item.priority_tier is defined %}PriorityTier={{ item.priority_tier }}{% endif %}
+  loop: "{{ slurm_partitions }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: scontrol_result
+  changed_when: scontrol_result.rc == 0
+  failed_when: scontrol_result.rc != 0
+  when: slurm_reload_on_change
+
+- name: Show current partition state after isolation
+  command: sinfo -o "%P %a %l %D %C %G %g"
+  register: sinfo_output
+  changed_when: false
+  when: slurm_reload_on_change
+
+- name: Display partition state
+  debug:
+    msg: "{{ sinfo_output.stdout_lines }}"
+  when: slurm_reload_on_change
