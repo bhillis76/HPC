@@ -1,54 +1,118 @@
 ---
-# SchedMD-recommended priority weight settings
+# ============================================================
+# Priority / fairshare weights — applied to slurm.conf
 # Reference: https://slurm.schedmd.com/priority_multifactor.html
+# ============================================================
 slurm_priority_type: "priority/multifactor"
 
-# Weight values — SchedMD recommends these relative ratios for balanced fairshare
-# Total effective priority = sum of all weighted factors
 slurm_priority_weights:
-  age: 1000          # Max age bonus (jobs waiting longer get higher priority)
-  fairshare: 10000   # Heaviest weight — drives long-term fairness across accounts
-  job_size: 100      # Slight preference for larger jobs (backfill-friendly)
-  partition: 1000    # Partition-level tuning lever
-  qos: 2000          # QOS multiplier on top of base priority
+  age: 1000          # Starvation protection — jobs aging in queue gain points
+  fairshare: 10000   # Dominant factor — enforces long-term equity across accounts
+  job_size: 100      # Mild preference for larger jobs; helps backfill efficiency
+  partition: 1000    # Per-partition tuning lever
+  qos: 2000          # QOS tier bonus on top of base fairshare score
 
-# Fairshare decay — SchedMD recommends 14 days for most production sites
-slurm_priority_decay_half_life: "14-0:0:0"  # 14 days
-
-# Max age a job can accumulate before capping (SchedMD default: 7 days)
-slurm_priority_max_age: "7-0:0:0"
-
-# Flag for favor small jobs when resources are tight (set to NO for HPC)
+slurm_priority_decay_half_life: "14-0:0:0"   # 14 days — SchedMD production default
+slurm_priority_max_age: "7-0:0:0"            # Cap age bonus at 7 days
 slurm_priority_favor_small: "NO"
 
-# Slurm config file location (adjust if non-default)
-slurm_conf_path: /etc/slurm/slurm.conf
+# ============================================================
+# Scheduler settings
+# ============================================================
+slurm_scheduler_type: "sched/backfill"
+slurm_select_type: "select/cons_tres"        # Consumable resources (TRES)
+slurm_select_type_parameters: "CR_Core_Memory"
 
-# Association/QOS tracking database (required for fairshare)
+slurm_sched_parameters:
+  - "bf_max_job_test=500"     # Max jobs evaluated per backfill cycle
+  - "bf_interval=30"          # Seconds between backfill passes
+  - "bf_resolution=600"       # Time resolution (10 min) for backfill window
+  - "bf_window=10080"         # Backfill look-ahead window (7 days in minutes)
+  - "default_queue_depth=100" # Jobs examined per scheduling cycle
+
+# ============================================================
+# Accounting / fairshare
+# ============================================================
 slurm_accounting_storage_type: "accounting_storage/slurmdbd"
+slurm_accounting_storage_enforce: "associations,limits,qos,safe"
+slurm_job_acct_gather_type: "jobacct_gather/cgroup"
+slurm_job_acct_gather_frequency: "task=30"
 
-# -----------------------------------------------------------------------
-# QOS Definitions
-# SchedMD priority range: 0 (never runs) to 2^32-1 (highest)
-# Usable range for QOS: 0–4294967295; practical values below keep math clean
-# -----------------------------------------------------------------------
+# ============================================================
+# Resource limits (global defaults — QOS/account can tighten)
+# ============================================================
+slurm_max_job_count: 10000
+slurm_max_array_tasks: 1000
+slurm_def_mem_per_cpu: 2048     # MB — default if job does not request memory
+slurm_max_mem_per_cpu: 0        # 0 = no global cap (enforce at partition/QOS)
+
+# ============================================================
+# Node definitions
+# Adjust sockets/cores/threads/real_memory to match hardware
+# ============================================================
+slurm_node_definitions:
+  - name: "node[01-20]"
+    cpus: 64
+    boards: 1
+    sockets_per_board: 2
+    cores_per_socket: 16
+    threads_per_core: 2
+    real_memory: 257536      # MB — leave ~512 MB headroom for OS
+    tmp_disk: 1000000        # MB local scratch
+    state: "UNKNOWN"
+
+# ============================================================
+# Partition definitions
+# ============================================================
+slurm_partitions:
+  - name: "general"
+    nodes: "node[01-16]"
+    default: "YES"
+    max_time: "7-00:00:00"
+    state: "UP"
+    allow_qos: "high,mid,low,never"
+    priority_tier: 10
+    over_subscribe: "NO"
+
+  - name: "priority"
+    nodes: "node[01-04]"
+    default: "NO"
+    max_time: "2-00:00:00"
+    state: "UP"
+    allow_qos: "now,high"
+    priority_tier: 20          # Higher tier wins ties
+    over_subscribe: "NO"
+
+  - name: "scavenger"
+    nodes: "node[01-20]"
+    default: "NO"
+    max_time: "UNLIMITED"
+    state: "UP"
+    allow_qos: "low,never"
+    priority_tier: 1
+    over_subscribe: "YES:4"    # Opportunistic — allow over-subscription
+
+# ============================================================
+# QOS tier definitions
+# SchedMD priority range: 0 (blocked) – 4,294,967,295 (max)
+# ============================================================
 slurm_qos_list:
 
   - name: "now"
     description: "Emergency / on-demand burst — preempts lower QOS jobs"
-    priority: 100000          # Far above normal jobs; use sparingly
+    priority: 100000
     max_jobs_per_user: 5
-    max_wall: "04:00:00"      # Short wall — prevents monopolization
-    preempt: "mid,low,never"  # Can kick mid/low/never out
-    preempt_mode: "REQUEUE"   # Requeues victims rather than killing them
-    flags: "DenyOnLimit"      # Reject job instead of holding if limit exceeded
+    max_wall: "04:00:00"
+    preempt: "mid,low,never"
+    preempt_mode: "REQUEUE"
+    flags: "DenyOnLimit"
 
   - name: "high"
     description: "High-priority production work"
     priority: 50000
     max_jobs_per_user: 20
     max_wall: "48:00:00"
-    preempt: ""               # No preemption — polite queue
+    preempt: ""
     preempt_mode: "OFF"
     flags: "DenyOnLimit"
 
@@ -62,28 +126,27 @@ slurm_qos_list:
     flags: ""
 
   - name: "low"
-    description: "Scavenger / opportunistic jobs — runs on idle resources"
+    description: "Scavenger / opportunistic — runs on idle resources"
     priority: 1000
     max_jobs_per_user: 100
-    max_wall: "168:00:00"     # 7 days; long wall to soak up idle time
+    max_wall: "168:00:00"
     preempt: ""
     preempt_mode: "OFF"
     flags: ""
 
   - name: "never"
-    description: "Effectively suspended — jobs queued but never dispatched"
-    priority: 0               # Priority 0 = Slurm will not schedule these
+    description: "Queued but never dispatched (priority 0)"
+    priority: 0
     max_jobs_per_user: 999
     max_wall: "999:00:00"
     preempt: ""
     preempt_mode: "OFF"
     flags: "DenyOnLimit"
 
-# -----------------------------------------------------------------------
+# ============================================================
 # Fairshare account tree
-# Adjust shares to reflect your site's allocation policy.
-# SchedMD recommends keeping shares relative, not absolute.
-# -----------------------------------------------------------------------
+# Shares are relative; SchedMD recommends keeping them simple.
+# ============================================================
 slurm_accounts:
   - name: "root"
     description: "Root account"

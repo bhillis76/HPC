@@ -1,34 +1,71 @@
 ---
-# site.yml — Top-level playbook for Slurm QOS and fairshare configuration
+# site.yml — Full Slurm cluster configuration
+#
+# Play order matters:
+#   1. slurm_config  → deploys slurm.conf + slurmdbd.conf to ALL nodes
+#   2. slurm_qos     → runs sacctmgr on the controller to set QOS + fairshare
 #
 # Usage:
 #   ansible-playbook -i inventory/hosts.ini site.yml
 #
-# Dry-run (check mode):
+# Dry-run:
 #   ansible-playbook -i inventory/hosts.ini site.yml --check --diff
 #
-# Limit to a single host:
-#   ansible-playbook -i inventory/hosts.ini site.yml -l slurmctld
+# Config-only (skip QOS database changes):
+#   ansible-playbook -i inventory/hosts.ini site.yml --tags config
+#
+# QOS-only (skip config file deployment):
+#   ansible-playbook -i inventory/hosts.ini site.yml --tags qos
 
-- name: Configure Slurm QOS and fairshare priority on controller nodes
-  hosts: slurm_controllers
+# ── Play 1: Deploy configuration files to every node ────────────────────────
+- name: Deploy Slurm configuration files to all cluster nodes
+  hosts: slurm
   become: true
   gather_facts: true
+  tags: [config]
 
   pre_tasks:
-    - name: Confirm target host before making changes
+    - name: Show deployment targets
       ansible.builtin.debug:
         msg: >
-          Configuring Slurm QOS on {{ inventory_hostname }}.
-          PriorityType will be set to {{ slurm_priority_type }}.
-          QOS entries: {{ slurm_qos_list | map(attribute='name') | list | join(', ') }}
+          Deploying slurm.conf to {{ inventory_hostname }}
+          (controller={{ slurm_is_controller | default(false) }},
+           dbd={{ slurm_is_dbd | default(false) }},
+           compute={{ slurm_is_compute | default(false) }})
+
+  roles:
+    - slurm_config
+
+# ── Play 2: Configure QOS and fairshare via sacctmgr (controller only) ──────
+- name: Configure Slurm QOS tiers and fairshare account tree
+  hosts: slurm_controllers
+  become: true
+  gather_facts: false
+  tags: [qos]
+
+  pre_tasks:
+    - name: Wait for slurmdbd to be reachable before running sacctmgr
+      ansible.builtin.wait_for:
+        host: "{{ slurm_dbd_host }}"
+        port: "{{ slurm_dbd_port }}"
+        timeout: 60
+        state: started
+
+    - name: Show QOS configuration plan
+      ansible.builtin.debug:
+        msg: >
+          Configuring {{ slurm_qos_list | length }} QOS tiers on {{ inventory_hostname }}:
+          {{ slurm_qos_list | map(attribute='name') | list | join(', ') }}
 
   roles:
     - slurm_qos
 
   post_tasks:
-    - name: Dump current QOS table for verification
-      ansible.builtin.command: sacctmgr show qos format=Name,Priority,MaxJobsPerUser,MaxWall,Preempt,PreemptMode,Flags
+    - name: Show final QOS table
+      ansible.builtin.command:
+        cmd: >
+          sacctmgr show qos
+          format=Name%-10,Priority%-10,MaxJobsPerUser%-16,MaxWall%-12,Preempt%-20,PreemptMode%-12,Flags
       register: qos_table
       changed_when: false
 
@@ -36,11 +73,24 @@
       ansible.builtin.debug:
         var: qos_table.stdout_lines
 
-    - name: Dump current account/fairshare tree for verification
-      ansible.builtin.command: sacctmgr show account withassoc format=Account,ParentName,Fairshare,DefaultQOS,QOS
+    - name: Show fairshare account tree
+      ansible.builtin.command:
+        cmd: >
+          sacctmgr show account withassoc
+          format=Account%-20,ParentName%-16,Fairshare%-10,DefaultQOS%-12,QOS
       register: account_table
       changed_when: false
 
-    - name: Print account/fairshare tree
+    - name: Print fairshare account tree
       ansible.builtin.debug:
         var: account_table.stdout_lines
+
+    - name: Show priority weights active in scheduler
+      ansible.builtin.command: sprio -w
+      register: sprio_weights
+      changed_when: false
+      failed_when: false
+
+    - name: Print active priority weights
+      ansible.builtin.debug:
+        var: sprio_weights.stdout_lines

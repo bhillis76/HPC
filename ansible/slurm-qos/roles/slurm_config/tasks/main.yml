@@ -1,0 +1,75 @@
+---
+- name: Ensure slurm directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: slurm
+    group: slurm
+    mode: "0755"
+  loop:
+    - /etc/slurm
+    - "{{ slurm_log_dir }}"
+    - "{{ slurm_spool_dir }}"
+    - "{{ slurm_spool_dir }}/ctld"
+    - "{{ slurm_spool_dir }}/d"
+    - "{{ slurm_spool_dir }}/archive"
+    - "{{ slurm_pid_dir }}"
+
+# ── slurm.conf — deployed to ALL nodes ──────────────────────────────────────
+
+- name: Deploy slurm.conf to all cluster nodes
+  ansible.builtin.template:
+    src: slurm.conf.j2
+    dest: "{{ slurm_conf_path }}"
+    owner: slurm
+    group: slurm
+    mode: "0644"
+    backup: true
+    validate: "/usr/bin/slurmd -C -f %s"   # syntax-check before replacing
+  notify:
+    - Restart slurmctld
+    - Restart slurmd
+
+# ── slurmdbd.conf — deployed ONLY to the DBD node ───────────────────────────
+
+- name: Deploy slurmdbd.conf to accounting node
+  ansible.builtin.template:
+    src: slurmdbd.conf.j2
+    dest: "{{ slurm_dbd_conf_path }}"
+    owner: slurm
+    group: slurm
+    mode: "0600"      # Must be 0600 — slurmdbd refuses to start otherwise
+    backup: true
+  when: slurm_is_dbd | default(false) | bool
+  notify: Restart slurmdbd
+
+# ── Verify munge is running on every node ───────────────────────────────────
+
+- name: Ensure munge is enabled and running
+  ansible.builtin.systemd:
+    name: munge
+    state: started
+    enabled: true
+
+# ── Start the right daemons per node role ───────────────────────────────────
+
+- name: Ensure slurmdbd is enabled and running (DBD node only)
+  ansible.builtin.systemd:
+    name: slurmdbd
+    state: started
+    enabled: true
+  when: slurm_is_dbd | default(false) | bool
+
+- name: Ensure slurmctld is enabled and running (controller only)
+  ansible.builtin.systemd:
+    name: slurmctld
+    state: started
+    enabled: true
+  when: slurm_is_controller | default(false) | bool
+
+- name: Ensure slurmd is enabled and running (compute nodes)
+  ansible.builtin.systemd:
+    name: slurmd
+    state: started
+    enabled: true
+  when: slurm_is_compute | default(false) | bool

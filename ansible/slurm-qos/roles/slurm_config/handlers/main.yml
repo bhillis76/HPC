@@ -1,0 +1,21 @@
+---
+- name: Restart slurmctld
+  ansible.builtin.systemd:
+    name: slurmctld
+    state: restarted
+  when: slurm_is_controller | default(false) | bool
+  listen: "Restart slurmctld"
+
+- name: Restart slurmd
+  ansible.builtin.systemd:
+    name: slurmd
+    state: restarted
+  when: slurm_is_compute | default(false) | bool
+  listen: "Restart slurmd"
+
+- name: Restart slurmdbd
+  ansible.builtin.systemd:
+    name: slurmdbd
+    state: restarted
+  when: slurm_is_dbd | default(false) | bool
+  listen: "Restart slurmdbd"

@@ -1,0 +1,36 @@
+---
+slurm_conf_path: /etc/slurm/slurm.conf
+slurm_dbd_conf_path: /etc/slurm/slurmdbd.conf
+slurm_log_dir: /var/log/slurm
+slurm_spool_dir: /var/spool/slurm
+slurm_pid_dir: /var/run/slurm
+slurm_cluster_name: "mycluster"
+slurm_slurmctld_port: 6817
+slurm_slurmd_port: 6818
+slurm_dbd_port: 6819
+slurm_scheduler_type: "sched/backfill"
+slurm_select_type: "select/cons_tres"
+slurm_select_type_parameters: "CR_Core_Memory"
+slurm_sched_parameters:
+  - "bf_max_job_test=500"
+  - "bf_interval=30"
+slurm_priority_type: "priority/multifactor"
+slurm_priority_weights:
+  age: 1000
+  fairshare: 10000
+  job_size: 100
+  partition: 1000
+  qos: 2000
+slurm_priority_decay_half_life: "14-0:0:0"
+slurm_priority_max_age: "7-0:0:0"
+slurm_priority_favor_small: "NO"
+slurm_accounting_storage_type: "accounting_storage/slurmdbd"
+slurm_accounting_storage_enforce: "associations,limits,qos,safe"
+slurm_job_acct_gather_type: "jobacct_gather/cgroup"
+slurm_job_acct_gather_frequency: "task=30"
+slurm_max_job_count: 10000
+slurm_max_array_tasks: 1000
+slurm_def_mem_per_cpu: 2048
+slurm_max_mem_per_cpu: 0
+slurm_node_definitions: []
+slurm_partitions: []

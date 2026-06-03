@@ -1,0 +1,36 @@
+---
+# ============================================================
+# Cluster-wide identity — shared by every host group
+# ============================================================
+slurm_cluster_name: "mycluster"
+
+# Hostnames / IPs (override per environment)
+slurm_controller_host: "slurmctld"
+slurm_controller_ip: "10.0.0.10"
+slurm_dbd_host: "slurmdbd"
+slurm_dbd_ip: "10.0.0.11"
+
+# Ports
+slurm_slurmctld_port: 6817
+slurm_slurmd_port: 6818
+slurm_dbd_port: 6819
+
+# Paths
+slurm_conf_path: /etc/slurm/slurm.conf
+slurm_dbd_conf_path: /etc/slurm/slurmdbd.conf
+slurm_log_dir: /var/log/slurm
+slurm_spool_dir: /var/spool/slurm
+slurm_pid_dir: /var/run/slurm
+
+# Munge key location (must be identical on all nodes)
+munge_key_path: /etc/munge/munge.key
+
+# Database credentials for slurmdbd (use ansible-vault in production)
+slurm_db_host: "localhost"
+slurm_db_port: 3306
+slurm_db_name: "slurm_acct_db"
+slurm_db_user: "slurm"
+slurm_db_password: "CHANGE_ME_USE_VAULT"
+
+# Slurm version installed on cluster
+slurm_version: "23.11"

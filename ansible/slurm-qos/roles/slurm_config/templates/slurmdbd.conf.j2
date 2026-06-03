@@ -1,0 +1,74 @@
+# slurmdbd.conf — managed by Ansible (roles/slurm_config)
+# Do NOT edit manually; changes will be overwritten on next playbook run.
+# IMPORTANT: this file must be mode 0600, owned by the slurm user.
+# Reference: https://slurm.schedmd.com/slurmdbd.conf.html
+
+# ============================================================
+# Authentication
+# ============================================================
+AuthType=auth/munge
+
+# ============================================================
+# DBD daemon identity
+# ============================================================
+DbdHost={{ slurm_dbd_host }}
+DbdAddr={{ slurm_dbd_ip }}
+DbdPort={{ slurm_dbd_port }}
+
+# ============================================================
+# Paths
+# ============================================================
+PidFile={{ slurm_pid_dir }}/slurmdbd.pid
+LogFile={{ slurm_log_dir }}/slurmdbd.log
+ArchiveDir={{ slurm_spool_dir }}/archive
+
+# ============================================================
+# Logging level
+# 0=quiet, 1=fatal, 2=error, 3=info, 4=verbose, 5=debug, ...
+# Use 3 (info) in production; raise to 4/5 only for debugging.
+# ============================================================
+DebugLevel=info
+SlurmUserName=slurm
+
+# ============================================================
+# Database connection
+# Store the password in ansible-vault, not plain text.
+# ============================================================
+StorageType=accounting_storage/mysql
+StorageHost={{ slurm_db_host }}
+StoragePort={{ slurm_db_port }}
+StorageDB={{ slurm_db_name }}
+StorageUser={{ slurm_db_user }}
+StoragePass={{ slurm_db_password }}
+
+# ============================================================
+# Purge / archive policies
+# Keeps the accounting DB from growing unbounded in production.
+# Reference: https://slurm.schedmd.com/accounting.html#purge
+# ============================================================
+PurgeEventAfter=12months
+PurgeJobAfter=12months
+PurgeResvAfter=2months
+PurgeStepAfter=2months
+PurgeSuspendAfter=1month
+PurgeTXNAfter=12months
+PurgeUsageAfter=12months
+
+# Archive completed jobs/steps before purging (set YES for compliance sites)
+ArchiveEvents=YES
+ArchiveJobs=YES
+ArchiveSteps=NO
+ArchiveSuspend=NO
+
+# ============================================================
+# Connection pooling
+# ============================================================
+CommitDelay=1          # Seconds to batch DB commits — reduces I/O under load
+ConnectionsPerThread=4
+MaxStmtTime=0          # No per-statement timeout (0 = unlimited)
+
+# ============================================================
+# Tracing / profiling (disable in normal production)
+# ============================================================
+TrackWCKey=YES         # Track WCKEY groupings for reporting
+TrackSlurmctldDown=YES # Record controller downtime in DB

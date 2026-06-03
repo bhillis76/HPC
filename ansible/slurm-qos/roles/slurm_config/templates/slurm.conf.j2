@@ -1,0 +1,141 @@
+# slurm.conf — managed by Ansible (roles/slurm_config)
+# Do NOT edit manually; changes will be overwritten on next playbook run.
+# Reference: https://slurm.schedmd.com/slurm.conf.html
+
+# ============================================================
+# Cluster identity
+# ============================================================
+ClusterName={{ slurm_cluster_name }}
+SlurmctldHost={{ slurm_controller_host }}({{ slurm_controller_ip }})
+
+# ============================================================
+# Authentication
+# ============================================================
+AuthType=auth/munge
+CryptoType=crypto/munge
+
+# ============================================================
+# Ports
+# ============================================================
+SlurmctldPort={{ slurm_slurmctld_port }}
+SlurmdPort={{ slurm_slurmd_port }}
+
+# ============================================================
+# Paths
+# ============================================================
+StateSaveLocation={{ slurm_spool_dir }}/ctld
+SlurmdSpoolDir={{ slurm_spool_dir }}/d
+SlurmctldPidFile={{ slurm_pid_dir }}/slurmctld.pid
+SlurmdPidFile={{ slurm_pid_dir }}/slurmd.pid
+SlurmctldLogFile={{ slurm_log_dir }}/slurmctld.log
+SlurmdLogFile={{ slurm_log_dir }}/slurmd.log
+
+# ============================================================
+# Timers and timeouts
+# ============================================================
+SlurmctldTimeout=120
+SlurmdTimeout=300
+InactiveLimit=0
+MinJobAge=300
+KillWait=30
+Waittime=0
+MessageTimeout=10
+
+# ============================================================
+# Scheduler
+# ============================================================
+SchedulerType={{ slurm_scheduler_type }}
+SelectType={{ slurm_select_type }}
+SelectTypeParameters={{ slurm_select_type_parameters }}
+SchedulerParameters={{ slurm_sched_parameters | join(',') }}
+
+# ============================================================
+# Priority / fairshare
+# Reference: https://slurm.schedmd.com/priority_multifactor.html
+# ============================================================
+PriorityType={{ slurm_priority_type }}
+PriorityWeightAge={{ slurm_priority_weights.age }}
+PriorityWeightFairshare={{ slurm_priority_weights.fairshare }}
+PriorityWeightJobSize={{ slurm_priority_weights.job_size }}
+PriorityWeightPartition={{ slurm_priority_weights.partition }}
+PriorityWeightQOS={{ slurm_priority_weights.qos }}
+PriorityDecayHalfLife={{ slurm_priority_decay_half_life }}
+PriorityMaxAge={{ slurm_priority_max_age }}
+PriorityFavorSmall={{ slurm_priority_favor_small }}
+PriorityUsageResetPeriod=NONE
+
+# ============================================================
+# Accounting
+# ============================================================
+AccountingStorageType={{ slurm_accounting_storage_type }}
+AccountingStorageHost={{ slurm_dbd_host }}
+AccountingStoragePort={{ slurm_dbd_port }}
+AccountingStorageEnforce={{ slurm_accounting_storage_enforce }}
+AccountingStoreFlags=job_comment,job_env,job_script
+JobAcctGatherType={{ slurm_job_acct_gather_type }}
+JobAcctGatherFrequency={{ slurm_job_acct_gather_frequency }}
+
+# ============================================================
+# Resource limits (global defaults)
+# ============================================================
+MaxJobCount={{ slurm_max_job_count }}
+MaxArraySize={{ slurm_max_array_tasks }}
+DefMemPerCPU={{ slurm_def_mem_per_cpu }}
+{% if slurm_max_mem_per_cpu > 0 %}
+MaxMemPerCPU={{ slurm_max_mem_per_cpu }}
+{% endif %}
+
+# ============================================================
+# Job completion logging
+# ============================================================
+JobCompType=jobcomp/filetxt
+JobCompLoc={{ slurm_log_dir }}/job_completions.log
+
+# ============================================================
+# MPI — enable as needed
+# ============================================================
+MpiDefault=pmix
+
+# ============================================================
+# Prolog / Epilog — uncomment to activate site scripts
+# ============================================================
+#Prolog=/etc/slurm/prolog.d/*.sh
+#Epilog=/etc/slurm/epilog.d/*.sh
+#TaskProlog=/etc/slurm/task_prolog
+#TaskEpilog=/etc/slurm/task_epilog
+
+# ============================================================
+# Preemption
+# ============================================================
+PreemptType=preempt/qos
+PreemptMode=REQUEUE
+PreemptExemptTime=0
+
+# ============================================================
+# Node definitions
+# ============================================================
+{% for node in slurm_node_definitions %}
+NodeName={{ node.name }} \
+  CPUs={{ node.cpus }} \
+  Boards={{ node.boards }} \
+  SocketsPerBoard={{ node.sockets_per_board }} \
+  CoresPerSocket={{ node.cores_per_socket }} \
+  ThreadsPerCore={{ node.threads_per_core }} \
+  RealMemory={{ node.real_memory }} \
+  TmpDisk={{ node.tmp_disk }} \
+  State={{ node.state }}
+{% endfor %}
+
+# ============================================================
+# Partition definitions
+# ============================================================
+{% for part in slurm_partitions %}
+PartitionName={{ part.name }} \
+  Nodes={{ part.nodes }} \
+  Default={{ part.default }} \
+  MaxTime={{ part.max_time }} \
+  State={{ part.state }} \
+  AllowQOS={{ part.allow_qos }} \
+  PriorityTier={{ part.priority_tier }} \
+  OverSubscribe={{ part.over_subscribe }}
+{% endfor %}
