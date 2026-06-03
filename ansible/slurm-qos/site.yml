@@ -1,0 +1,46 @@
+---
+# site.yml — Top-level playbook for Slurm QOS and fairshare configuration
+#
+# Usage:
+#   ansible-playbook -i inventory/hosts.ini site.yml
+#
+# Dry-run (check mode):
+#   ansible-playbook -i inventory/hosts.ini site.yml --check --diff
+#
+# Limit to a single host:
+#   ansible-playbook -i inventory/hosts.ini site.yml -l slurmctld
+
+- name: Configure Slurm QOS and fairshare priority on controller nodes
+  hosts: slurm_controllers
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Confirm target host before making changes
+      ansible.builtin.debug:
+        msg: >
+          Configuring Slurm QOS on {{ inventory_hostname }}.
+          PriorityType will be set to {{ slurm_priority_type }}.
+          QOS entries: {{ slurm_qos_list | map(attribute='name') | list | join(', ') }}
+
+  roles:
+    - slurm_qos
+
+  post_tasks:
+    - name: Dump current QOS table for verification
+      ansible.builtin.command: sacctmgr show qos format=Name,Priority,MaxJobsPerUser,MaxWall,Preempt,PreemptMode,Flags
+      register: qos_table
+      changed_when: false
+
+    - name: Print QOS table
+      ansible.builtin.debug:
+        var: qos_table.stdout_lines
+
+    - name: Dump current account/fairshare tree for verification
+      ansible.builtin.command: sacctmgr show account withassoc format=Account,ParentName,Fairshare,DefaultQOS,QOS
+      register: account_table
+      changed_when: false
+
+    - name: Print account/fairshare tree
+      ansible.builtin.debug:
+        var: account_table.stdout_lines

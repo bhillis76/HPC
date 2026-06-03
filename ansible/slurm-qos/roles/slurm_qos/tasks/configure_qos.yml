@@ -1,0 +1,37 @@
+---
+# Creates or modifies a single QOS entry.
+# sacctmgr is idempotent when using 'modify' after existence check.
+
+- name: "Check if QOS '{{ qos_item.name }}' already exists"
+  ansible.builtin.command:
+    cmd: "sacctmgr -n show qos {{ qos_item.name }}"
+  register: qos_exists
+  changed_when: false
+
+- name: "Create QOS '{{ qos_item.name }}' (new entry)"
+  ansible.builtin.command:
+    cmd: >
+      sacctmgr -i add qos {{ qos_item.name }}
+      Description="{{ qos_item.description }}"
+      Priority={{ qos_item.priority }}
+      MaxJobsPerUser={{ qos_item.max_jobs_per_user }}
+      MaxWall={{ qos_item.max_wall }}
+      {% if qos_item.preempt | length > 0 %}Preempt={{ qos_item.preempt }}{% endif %}
+      PreemptMode={{ qos_item.preempt_mode }}
+      {% if qos_item.flags | length > 0 %}Flags={{ qos_item.flags }}{% endif %}
+  when: qos_exists.stdout | trim == ""
+  changed_when: true
+
+- name: "Modify QOS '{{ qos_item.name }}' (existing entry)"
+  ansible.builtin.command:
+    cmd: >
+      sacctmgr -i modify qos {{ qos_item.name }} set
+      Description="{{ qos_item.description }}"
+      Priority={{ qos_item.priority }}
+      MaxJobsPerUser={{ qos_item.max_jobs_per_user }}
+      MaxWall={{ qos_item.max_wall }}
+      {% if qos_item.preempt | length > 0 %}Preempt={{ qos_item.preempt }}{% endif %}
+      PreemptMode={{ qos_item.preempt_mode }}
+      {% if qos_item.flags | length > 0 %}Flags={{ qos_item.flags }}{% endif %}
+  when: qos_exists.stdout | trim != ""
+  changed_when: true

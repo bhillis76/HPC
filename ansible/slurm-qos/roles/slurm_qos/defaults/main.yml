@@ -1,0 +1,17 @@
+---
+# Defaults — override in group_vars or host_vars as needed
+slurm_conf_path: /etc/slurm/slurm.conf
+slurm_priority_type: "priority/multifactor"
+slurm_priority_decay_half_life: "14-0:0:0"
+slurm_priority_max_age: "7-0:0:0"
+slurm_priority_favor_small: "NO"
+
+slurm_priority_weights:
+  age: 1000
+  fairshare: 10000
+  job_size: 100
+  partition: 1000
+  qos: 2000
+
+slurm_qos_list: []
+slurm_accounts: []

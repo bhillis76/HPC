@@ -1,0 +1,115 @@
+---
+# SchedMD-recommended priority weight settings
+# Reference: https://slurm.schedmd.com/priority_multifactor.html
+slurm_priority_type: "priority/multifactor"
+
+# Weight values — SchedMD recommends these relative ratios for balanced fairshare
+# Total effective priority = sum of all weighted factors
+slurm_priority_weights:
+  age: 1000          # Max age bonus (jobs waiting longer get higher priority)
+  fairshare: 10000   # Heaviest weight — drives long-term fairness across accounts
+  job_size: 100      # Slight preference for larger jobs (backfill-friendly)
+  partition: 1000    # Partition-level tuning lever
+  qos: 2000          # QOS multiplier on top of base priority
+
+# Fairshare decay — SchedMD recommends 14 days for most production sites
+slurm_priority_decay_half_life: "14-0:0:0"  # 14 days
+
+# Max age a job can accumulate before capping (SchedMD default: 7 days)
+slurm_priority_max_age: "7-0:0:0"
+
+# Flag for favor small jobs when resources are tight (set to NO for HPC)
+slurm_priority_favor_small: "NO"
+
+# Slurm config file location (adjust if non-default)
+slurm_conf_path: /etc/slurm/slurm.conf
+
+# Association/QOS tracking database (required for fairshare)
+slurm_accounting_storage_type: "accounting_storage/slurmdbd"
+
+# -----------------------------------------------------------------------
+# QOS Definitions
+# SchedMD priority range: 0 (never runs) to 2^32-1 (highest)
+# Usable range for QOS: 0–4294967295; practical values below keep math clean
+# -----------------------------------------------------------------------
+slurm_qos_list:
+
+  - name: "now"
+    description: "Emergency / on-demand burst — preempts lower QOS jobs"
+    priority: 100000          # Far above normal jobs; use sparingly
+    max_jobs_per_user: 5
+    max_wall: "04:00:00"      # Short wall — prevents monopolization
+    preempt: "mid,low,never"  # Can kick mid/low/never out
+    preempt_mode: "REQUEUE"   # Requeues victims rather than killing them
+    flags: "DenyOnLimit"      # Reject job instead of holding if limit exceeded
+
+  - name: "high"
+    description: "High-priority production work"
+    priority: 50000
+    max_jobs_per_user: 20
+    max_wall: "48:00:00"
+    preempt: ""               # No preemption — polite queue
+    preempt_mode: "OFF"
+    flags: "DenyOnLimit"
+
+  - name: "mid"
+    description: "Standard production workload (default QOS)"
+    priority: 10000
+    max_jobs_per_user: 50
+    max_wall: "72:00:00"
+    preempt: ""
+    preempt_mode: "OFF"
+    flags: ""
+
+  - name: "low"
+    description: "Scavenger / opportunistic jobs — runs on idle resources"
+    priority: 1000
+    max_jobs_per_user: 100
+    max_wall: "168:00:00"     # 7 days; long wall to soak up idle time
+    preempt: ""
+    preempt_mode: "OFF"
+    flags: ""
+
+  - name: "never"
+    description: "Effectively suspended — jobs queued but never dispatched"
+    priority: 0               # Priority 0 = Slurm will not schedule these
+    max_jobs_per_user: 999
+    max_wall: "999:00:00"
+    preempt: ""
+    preempt_mode: "OFF"
+    flags: "DenyOnLimit"
+
+# -----------------------------------------------------------------------
+# Fairshare account tree
+# Adjust shares to reflect your site's allocation policy.
+# SchedMD recommends keeping shares relative, not absolute.
+# -----------------------------------------------------------------------
+slurm_accounts:
+  - name: "root"
+    description: "Root account"
+    organization: "HPC Cluster"
+    shares: 1
+
+  - name: "high_priority"
+    description: "High-priority research group"
+    organization: "HPC Cluster"
+    parent: "root"
+    shares: 40
+    default_qos: "high"
+    qos: "now,high,mid,low,never"
+
+  - name: "standard"
+    description: "Standard research users"
+    organization: "HPC Cluster"
+    parent: "root"
+    shares: 40
+    default_qos: "mid"
+    qos: "high,mid,low,never"
+
+  - name: "scavenger"
+    description: "Scavenger / burst users"
+    organization: "HPC Cluster"
+    parent: "root"
+    shares: 20
+    default_qos: "low"
+    qos: "mid,low,never"

@@ -1,0 +1,75 @@
+---
+# Update priority-related parameters in slurm.conf using lineinfile.
+# Each directive is idempotent — re-runs are safe.
+
+- name: Set PriorityType
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityType='
+    line: "PriorityType={{ slurm_priority_type }}"
+    backup: true
+  notify: Restart slurmctld
+
+- name: Set PriorityWeightAge
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityWeightAge='
+    line: "PriorityWeightAge={{ slurm_priority_weights.age }}"
+    backup: false
+  notify: Restart slurmctld
+
+- name: Set PriorityWeightFairshare
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityWeightFairshare='
+    line: "PriorityWeightFairshare={{ slurm_priority_weights.fairshare }}"
+    backup: false
+  notify: Restart slurmctld
+
+- name: Set PriorityWeightJobSize
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityWeightJobSize='
+    line: "PriorityWeightJobSize={{ slurm_priority_weights.job_size }}"
+    backup: false
+  notify: Restart slurmctld
+
+- name: Set PriorityWeightPartition
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityWeightPartition='
+    line: "PriorityWeightPartition={{ slurm_priority_weights.partition }}"
+    backup: false
+  notify: Restart slurmctld
+
+- name: Set PriorityWeightQOS
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityWeightQOS='
+    line: "PriorityWeightQOS={{ slurm_priority_weights.qos }}"
+    backup: false
+  notify: Restart slurmctld
+
+- name: Set PriorityDecayHalfLife
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityDecayHalfLife='
+    line: "PriorityDecayHalfLife={{ slurm_priority_decay_half_life }}"
+    backup: false
+  notify: Restart slurmctld
+
+- name: Set PriorityMaxAge
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityMaxAge='
+    line: "PriorityMaxAge={{ slurm_priority_max_age }}"
+    backup: false
+  notify: Restart slurmctld
+
+- name: Set PriorityFavorSmall
+  ansible.builtin.lineinfile:
+    path: "{{ slurm_conf_path }}"
+    regexp: '^PriorityFavorSmall='
+    line: "PriorityFavorSmall={{ slurm_priority_favor_small }}"
+    backup: false
+  notify: Restart slurmctld

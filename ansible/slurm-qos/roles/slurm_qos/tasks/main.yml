@@ -1,0 +1,40 @@
+---
+- name: Verify sacctmgr is available
+  ansible.builtin.command: which sacctmgr
+  register: sacctmgr_check
+  changed_when: false
+  failed_when: sacctmgr_check.rc != 0
+
+- name: Verify slurmctld is running
+  ansible.builtin.systemd:
+    name: slurmctld
+  register: slurmctld_status
+  failed_when: slurmctld_status.status.ActiveState != "active"
+
+- name: Verify slurmdbd is running
+  ansible.builtin.systemd:
+    name: slurmdbd
+  register: slurmdbd_status
+  failed_when: slurmdbd_status.status.ActiveState != "active"
+
+- name: Apply priority weight settings to slurm.conf
+  ansible.builtin.include_tasks: priority_weights.yml
+
+- name: Configure QOS entries via sacctmgr
+  ansible.builtin.include_tasks: configure_qos.yml
+  loop: "{{ slurm_qos_list }}"
+  loop_control:
+    loop_var: qos_item
+    label: "{{ qos_item.name }}"
+
+- name: Configure fairshare account tree via sacctmgr
+  ansible.builtin.include_tasks: configure_accounts.yml
+  loop: "{{ slurm_accounts }}"
+  loop_control:
+    loop_var: account_item
+    label: "{{ account_item.name }}"
+
+- name: Reconfigure slurmctld to pick up slurm.conf changes
+  ansible.builtin.command: scontrol reconfigure
+  changed_when: true
+  notify: Restart slurmctld
